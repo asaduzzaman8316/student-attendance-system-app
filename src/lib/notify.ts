@@ -9,10 +9,17 @@ import { formatMessageTime, normalizeBdPhone } from "./utils";
  *   otherwise                             -> normal SMS to the guardian number
  *
  * Providers (secrets live in environment variables, never sent to the browser):
- *   WhatsApp: Meta WhatsApp Cloud API
- *             WHATSAPP_ACCESS_TOKEN + WHATSAPP_PHONE_NUMBER_ID
- *             Optional approved template: WHATSAPP_TEMPLATE_NAME +
- *             WHATSAPP_TEMPLATE_LANGUAGE (needed outside the 24-hour window)
+ *   WhatsApp: chosen with WHATSAPP_PROVIDER = "gateway" | "meta"
+ *             gateway: free unofficial WhatsApp gateway service running on a
+ *                      school PC (separate number, ban risk). Needs
+ *                      WHATSAPP_GATEWAY_URL + WHATSAPP_GATEWAY_SECRET.
+ *             meta:    official Meta WhatsApp Cloud API (per-message cost).
+ *                      WHATSAPP_ACCESS_TOKEN + WHATSAPP_PHONE_NUMBER_ID,
+ *                      optional approved template WHATSAPP_TEMPLATE_NAME +
+ *                      WHATSAPP_TEMPLATE_LANGUAGE (needed outside the
+ *                      24-hour window).
+ *             If WHATSAPP_PROVIDER is not set, the gateway is used when its
+ *             variables are configured, otherwise Meta.
  *   SMS:      Bangladesh HTTP gateway, BulkSMSBD-style
  *             SMS_API_KEY + SMS_SENDER_ID, endpoint SMS_API_URL
  *             (default https://bulksmsbd.net/api/smsapi)
@@ -32,9 +39,29 @@ export interface NotifyResult {
 
 const env = (k: string) => (process.env[k] ?? "").trim();
 
+export type WhatsAppProvider = "gateway" | "meta";
+
+function gatewayConfigured() {
+  return Boolean(env("WHATSAPP_GATEWAY_URL") && env("WHATSAPP_GATEWAY_SECRET"));
+}
+function metaConfigured() {
+  return Boolean(env("WHATSAPP_ACCESS_TOKEN") && env("WHATSAPP_PHONE_NUMBER_ID"));
+}
+
+/** WHATSAPP_PROVIDER wins; otherwise auto-detect from configured variables. */
+export function whatsappProvider(): WhatsAppProvider {
+  const chosen = env("WHATSAPP_PROVIDER").toLowerCase();
+  if (chosen === "gateway" || chosen === "meta") return chosen;
+  return gatewayConfigured() ? "gateway" : "meta";
+}
+
 export function providerStatus() {
+  const provider = whatsappProvider();
   return {
-    whatsappConfigured: Boolean(env("WHATSAPP_ACCESS_TOKEN") && env("WHATSAPP_PHONE_NUMBER_ID")),
+    whatsappProvider: provider,
+    whatsappGatewayConfigured: gatewayConfigured(),
+    whatsappMetaConfigured: metaConfigured(),
+    whatsappConfigured: provider === "gateway" ? gatewayConfigured() : metaConfigured(),
     whatsappTemplateConfigured: Boolean(env("WHATSAPP_TEMPLATE_NAME")),
     smsConfigured: Boolean(env("SMS_API_KEY") && env("SMS_SENDER_ID")),
   };
@@ -50,8 +77,56 @@ async function fetchWithTimeout(url: string, init: RequestInit, ms = 10000) {
   }
 }
 
+/**
+ * Free unofficial WhatsApp gateway (Baileys service on a school PC,
+ * exposed through a Cloudflare Tunnel). POST {WHATSAPP_GATEWAY_URL}/send
+ * with the x-gateway-secret header. The gateway queues messages with a
+ * small delay, so allow a longer timeout than other providers.
+ */
+async function sendWhatsAppGateway(
+  to: string,
+  message: string
+): Promise<{ ok: boolean; detail: string }> {
+  const base = env("WHATSAPP_GATEWAY_URL").replace(/\/+$/, "");
+  const secret = env("WHATSAPP_GATEWAY_SECRET");
+  if (!base || !secret) {
+    return { ok: false, detail: "WhatsApp gateway is not configured (WHATSAPP_GATEWAY_URL / WHATSAPP_GATEWAY_SECRET missing)." };
+  }
+  try {
+    const res = await fetchWithTimeout(
+      `${base}/send`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-gateway-secret": secret,
+        },
+        body: JSON.stringify({ to, message }),
+      },
+      60000
+    );
+    const data = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      id?: string;
+      error?: string;
+    };
+    if (!res.ok || !data.ok) {
+      return {
+        ok: false,
+        detail: `WhatsApp gateway error ${res.status}: ${data.error ?? "unknown error"}`,
+      };
+    }
+    return { ok: true, detail: `WhatsApp (free gateway) message id ${data.id ?? "accepted"}` };
+  } catch (err) {
+    return {
+      ok: false,
+      detail: `WhatsApp gateway unreachable (is the school PC and tunnel on?): ${err instanceof Error ? err.message : "network error"}`,
+    };
+  }
+}
+
 /** Meta WhatsApp Cloud API. `to` is +8801...; the API wants digits only. */
-async function sendWhatsApp(
+async function sendWhatsAppMeta(
   to: string,
   message: string,
   templateParams: string[]
@@ -106,10 +181,21 @@ async function sendWhatsApp(
         detail: `WhatsApp API error ${res.status}: ${data.error?.message ?? "unknown error"}`,
       };
     }
-    return { ok: true, detail: `WhatsApp message id ${data.messages?.[0]?.id ?? "accepted"}` };
+    return { ok: true, detail: `WhatsApp (Meta API) message id ${data.messages?.[0]?.id ?? "accepted"}` };
   } catch (err) {
-    return { ok: false, detail: `WhatsApp request failed: ${err instanceof Error ? err.message : "network error"}` };
+    return { ok: false, detail: `WhatsApp (Meta API) request failed: ${err instanceof Error ? err.message : "network error"}` };
   }
+}
+
+/** Send WhatsApp through the selected provider (gateway or Meta). */
+async function sendWhatsApp(
+  to: string,
+  message: string,
+  templateParams: string[]
+): Promise<{ ok: boolean; detail: string }> {
+  return whatsappProvider() === "gateway"
+    ? sendWhatsAppGateway(to, message)
+    : sendWhatsAppMeta(to, message, templateParams);
 }
 
 /**
@@ -197,7 +283,9 @@ async function deliver(args: {
       channel,
       detail:
         channel === "whatsapp"
-          ? "WhatsApp provider not configured."
+          ? whatsappProvider() === "gateway"
+            ? "WhatsApp gateway not configured (WHATSAPP_GATEWAY_URL / WHATSAPP_GATEWAY_SECRET missing)."
+            : "WhatsApp Meta API not configured (WHATSAPP_ACCESS_TOKEN / WHATSAPP_PHONE_NUMBER_ID missing)."
           : "SMS provider not configured.",
     };
   } else {
@@ -216,6 +304,7 @@ async function deliver(args: {
       studentName: args.student?.name ?? "",
       type: args.type,
       channel,
+      provider: channel === "whatsapp" ? whatsappProvider() : "sms-gateway",
       to: to || "(none)",
       message: args.message,
       status: result.status,

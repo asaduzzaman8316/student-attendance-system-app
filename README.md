@@ -99,10 +99,50 @@ or the provider fails, attendance still succeeds and the message is logged as
 can be turned on/off separately in **Settings**, where there is also a
 **test message** button (it sends a real message and can cost money when providers are live).
 
-### WhatsApp setup (Meta WhatsApp Cloud API — official)
+### WhatsApp provider choice
 
-Unofficial WhatsApp libraries (QR-scan / WhatsApp Web automation) are **not** used:
-they break WhatsApp rules and the number can be banned. Use the official API:
+Set `WHATSAPP_PROVIDER` to choose how WhatsApp messages are sent:
+
+- `gateway` — free unofficial gateway service on a school PC (below).
+- `meta` — official Meta WhatsApp Cloud API, per-message cost (further below).
+
+If `WHATSAPP_PROVIDER` is left empty, the gateway is used when its variables
+are configured, otherwise Meta.
+
+### WhatsApp setup option A (free gateway — unofficial, ban risk)
+
+A separate small service, the **whatsapp-gateway** project, runs on a school
+PC that stays on during school hours. It pairs with a WhatsApp number by QR
+scan (WhatsApp > Linked Devices) and sends parent messages from that number
+for free. The Vercel-hosted site reaches it through a free **Cloudflare
+Tunnel**.
+
+> **Ban risk:** this is WhatsApp Web automation, not an official API.
+> WhatsApp can restrict or permanently ban the paired number. Always pair a
+> **separate number**, never the school's main number or a personal number.
+> If the number is banned, WhatsApp messages stop until a new number is
+> paired; attendance itself keeps working.
+
+1. On the school PC, set up and start the whatsapp-gateway service
+   (`npm install`, set `GATEWAY_SECRET` in its `.env`, `npm start`), then open
+   `http://localhost:8790`, unlock with the secret, and scan the QR code with
+   the separate number's WhatsApp (Linked Devices). Full steps are in the
+   gateway project's README.
+2. Expose it with Cloudflare Tunnel: `cloudflared tunnel --url http://localhost:8790`
+   for a quick test (address changes on restart), or a named tunnel with a
+   permanent hostname such as `whatsapp.yourschool.edu.bd` for daily use.
+3. Set environment variables here (and in Vercel):
+   `WHATSAPP_PROVIDER=gateway`, `WHATSAPP_GATEWAY_URL=https://whatsapp.yourschool.edu.bd`,
+   `WHATSAPP_GATEWAY_SECRET=` the same secret as the gateway's `GATEWAY_SECRET`.
+4. Redeploy on Vercel, then use the Settings **Send Test** button.
+
+The PC and tunnel must stay on during school hours; if they are off, messages
+are logged as failed and attendance still succeeds.
+
+### WhatsApp setup option B (Meta WhatsApp Cloud API — official)
+
+The official API has no ban risk and needs no school PC, but Meta charges
+per message:
 
 1. Create a Meta developer app and a **WhatsApp Business Account** at developers.facebook.com, and add a dedicated business phone number (it cannot be a number already used in the normal WhatsApp app).
 2. Copy the **access token** and **Phone Number ID** into environment variables:
@@ -124,9 +164,13 @@ SMS needs a paid gateway account — it is not free:
 ### Vercel deployment for notifications
 
 Add the same variables in **Vercel -> Project -> Settings -> Environment Variables**
-(`WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_TEMPLATE_NAME`,
-`WHATSAPP_TEMPLATE_LANGUAGE`, `SMS_API_KEY`, `SMS_SENDER_ID`, `SMS_API_URL`),
+(for the free gateway: `WHATSAPP_PROVIDER`, `WHATSAPP_GATEWAY_URL`,
+`WHATSAPP_GATEWAY_SECRET`; for Meta: `WHATSAPP_ACCESS_TOKEN`,
+`WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_TEMPLATE_NAME`,
+`WHATSAPP_TEMPLATE_LANGUAGE`; plus `SMS_API_KEY`, `SMS_SENDER_ID`, `SMS_API_URL`),
 then **redeploy** — environment changes do not apply to the already-deployed site.
+For the free gateway, `WHATSAPP_GATEWAY_URL` must be the public Cloudflare
+Tunnel address of the school PC, not `localhost`.
 MongoDB Atlas **Network Access** must still allow `0.0.0.0/0` for Vercel.
 Never commit real keys to GitHub; `.env.local` is git-ignored.
 

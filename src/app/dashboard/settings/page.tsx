@@ -31,6 +31,9 @@ export default function SettingsPage() {
   const [notifyEntry, setNotifyEntry] = useState(true);
   const [notifyLeave, setNotifyLeave] = useState(true);
   const [providers, setProviders] = useState<{
+    whatsappProvider: "gateway" | "meta";
+    whatsappGatewayConfigured: boolean;
+    whatsappMetaConfigured: boolean;
     whatsappConfigured: boolean;
     whatsappTemplateConfigured: boolean;
     smsConfigured: boolean;
@@ -331,11 +334,15 @@ export default function SettingsPage() {
               <div className="text-sm">
                 <p className="font-bold text-ink">WhatsApp provider</p>
                 <p className="text-xs text-muted">
-                  {providers?.whatsappConfigured
-                    ? providers.whatsappTemplateConfigured
-                      ? "Configured, with approved template"
-                      : "Configured (text messages; add a template for outside 24h)"
-                    : "Not configured - set WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID"}
+                  {providers?.whatsappProvider === "gateway"
+                    ? providers.whatsappGatewayConfigured
+                      ? "Configured - free gateway on school PC (unofficial, ban risk)"
+                      : "Free gateway selected but not configured - set WHATSAPP_GATEWAY_URL and WHATSAPP_GATEWAY_SECRET"
+                    : providers?.whatsappConfigured
+                      ? providers.whatsappTemplateConfigured
+                        ? "Configured - Meta API, with approved template"
+                        : "Configured - Meta API (text messages; add a template for outside 24h)"
+                      : "Not configured - set WHATSAPP_PROVIDER plus gateway or Meta API variables"}
                 </p>
               </div>
               {providers?.whatsappConfigured ? (

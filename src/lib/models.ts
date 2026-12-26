@@ -155,6 +155,7 @@ export interface NotificationLogDoc {
   studentName: string;
   type: "entry" | "leave" | "test";
   channel: "whatsapp" | "sms";
+  provider: string;
   to: string;
   message: string;
   status: "sent" | "failed" | "skipped";
@@ -171,6 +172,7 @@ const notificationLogSchema = new Schema<NotificationLogDoc>(
     studentName: { type: String, default: "" },
     type: { type: String, enum: ["entry", "leave", "test"], required: true },
     channel: { type: String, enum: ["whatsapp", "sms"], required: true },
+    provider: { type: String, default: "" },
     to: { type: String, required: true },
     message: { type: String, required: true },
     status: { type: String, enum: ["sent", "failed", "skipped"], required: true, index: true },
