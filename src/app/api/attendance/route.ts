@@ -38,8 +38,13 @@ export async function GET(req: NextRequest) {
     const record = byStudent.get(String(s._id));
     return {
       student: serializeStudent(s as never),
-      status: record ? record.status : ("absent" as const),
+      status: record
+        ? record.checkOutAt
+          ? ("left" as const)
+          : record.status
+        : ("absent" as const),
       scannedAt: record ? new Date(record.scannedAt).toISOString() : null,
+      checkOutAt: record?.checkOutAt ? new Date(record.checkOutAt).toISOString() : null,
     };
   });
 
@@ -48,6 +53,7 @@ export async function GET(req: NextRequest) {
     present: rows.filter((r) => r.status === "present").length,
     late: rows.filter((r) => r.status === "late").length,
     absent: rows.filter((r) => r.status === "absent").length,
+    left: rows.filter((r) => r.status === "left").length,
   };
 
   const settings = {

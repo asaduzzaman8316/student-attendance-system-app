@@ -7,6 +7,7 @@ import {
   BookOpen,
   Users,
   Phone,
+  MessageCircle,
   ImagePlus,
   Save,
   ArrowLeft,
@@ -62,6 +63,7 @@ export default function StudentForm({
     fatherName: initial?.fatherName ?? "",
     motherName: initial?.motherName ?? "",
     guardianPhone: initial?.guardianPhone ?? "",
+    whatsappPhone: initial?.whatsappPhone ?? "",
     gender: initial?.gender ?? "",
     dateOfBirth: initial?.dateOfBirth ?? "",
     bloodGroup: initial?.bloodGroup ?? "",
@@ -242,7 +244,7 @@ export default function StudentForm({
           <input id="mother" className="input" value={form.motherName}
             onChange={(e) => set("motherName", e.target.value)} placeholder="Mother's full name" />
         </div>
-        <div className="sm:col-span-2">
+        <div>
           <label className="label" htmlFor="phone">
             <span className="inline-flex items-center gap-1.5">
               <Phone size={13} /> Parents / Guardian Mobile Number *
@@ -251,6 +253,24 @@ export default function StudentForm({
           <input id="phone" className="input" required value={form.guardianPhone}
             onChange={(e) => set("guardianPhone", e.target.value)}
             placeholder="01XXXXXXXXX" inputMode="tel" />
+          <p className="mt-1.5 text-xs text-muted">
+            Normal mobile number. Parent SMS goes to this number when there is
+            no WhatsApp number.
+          </p>
+        </div>
+        <div>
+          <label className="label" htmlFor="whatsapp">
+            <span className="inline-flex items-center gap-1.5">
+              <MessageCircle size={13} /> Parent WhatsApp Number (optional)
+            </span>
+          </label>
+          <input id="whatsapp" className="input" value={form.whatsappPhone}
+            onChange={(e) => set("whatsappPhone", e.target.value)}
+            placeholder="01XXXXXXXXX" inputMode="tel" />
+          <p className="mt-1.5 text-xs text-muted">
+            If the parent has WhatsApp, add that number here. Entry and leave
+            messages will then go to WhatsApp instead of SMS.
+          </p>
         </div>
       </div>
 

@@ -9,6 +9,8 @@ export interface SchoolInfo {
     lateAfterTime: string;
     weeklyOffDays: number[];
     holidays: string[];
+    notifyEntry: boolean;
+    notifyLeave: boolean;
   };
 }
 
@@ -22,6 +24,7 @@ export interface StudentInfo {
   fatherName: string;
   motherName: string;
   guardianPhone: string;
+  whatsappPhone: string;
   gender: string;
   dateOfBirth: string;
   bloodGroup: string;
@@ -30,10 +33,27 @@ export interface StudentInfo {
   createdAt: string;
 }
 
-export type AttendanceStatus = "present" | "late" | "absent";
+export type AttendanceStatus = "present" | "late" | "left" | "absent";
 
 export interface AttendanceRow {
   student: StudentInfo;
   status: AttendanceStatus;
+  /** Entry time */
   scannedAt: string | null;
+  /** Leave time, null if not left yet */
+  checkOutAt: string | null;
+}
+
+export interface NotificationInfo {
+  id: string;
+  studentId: string;
+  studentName: string;
+  type: "entry" | "leave" | "test";
+  channel: "whatsapp" | "sms";
+  /** Masked number for display */
+  to: string;
+  message: string;
+  status: "sent" | "failed" | "skipped";
+  detail: string;
+  createdAt: string;
 }

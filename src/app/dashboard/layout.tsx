@@ -11,6 +11,7 @@ import {
   CalendarCheck2,
   ScanLine,
   Settings,
+  Bell,
   LogOut,
   Menu,
   X,
@@ -24,6 +25,7 @@ const NAV = [
   { href: "/dashboard/students/add", label: "Add Student", Icon: UserPlus },
   { href: "/dashboard/scanner", label: "QR Scanner", Icon: ScanLine },
   { href: "/dashboard/attendance", label: "Attendance", Icon: CalendarCheck2 },
+  { href: "/dashboard/notifications", label: "Notifications", Icon: Bell },
   { href: "/dashboard/settings", label: "Settings", Icon: Settings },
 ];
 

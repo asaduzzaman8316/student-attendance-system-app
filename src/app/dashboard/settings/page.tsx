@@ -10,6 +10,12 @@ import {
   Loader2,
   Building2,
   CalendarDays,
+  Bell,
+  MessageCircle,
+  Phone,
+  Send,
+  CheckCircle2,
+  BellOff,
 } from "lucide-react";
 import { LoadingState, ErrorBanner, SuccessBanner } from "@/components/ui";
 import { DAY_NAMES, formatTime12h } from "@/lib/utils";
@@ -22,6 +28,17 @@ export default function SettingsPage() {
   const [weeklyOffDays, setWeeklyOffDays] = useState<number[]>([5, 6]);
   const [holidays, setHolidays] = useState<string[]>([]);
   const [newHoliday, setNewHoliday] = useState("");
+  const [notifyEntry, setNotifyEntry] = useState(true);
+  const [notifyLeave, setNotifyLeave] = useState(true);
+  const [providers, setProviders] = useState<{
+    whatsappConfigured: boolean;
+    whatsappTemplateConfigured: boolean;
+    smsConfigured: boolean;
+  } | null>(null);
+  const [testPhone, setTestPhone] = useState("");
+  const [testWhatsapp, setTestWhatsapp] = useState("");
+  const [testing, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -38,6 +55,9 @@ export default function SettingsPage() {
         setLateAfterTime(s.settings.lateAfterTime);
         setWeeklyOffDays(s.settings.weeklyOffDays);
         setHolidays(s.settings.holidays);
+        setNotifyEntry(s.settings.notifyEntry ?? true);
+        setNotifyLeave(s.settings.notifyLeave ?? true);
+        if (data.providers) setProviders(data.providers);
       })
       .catch((err) =>
         setError(err instanceof Error ? err.message : "Could not load settings.")
@@ -78,16 +98,47 @@ export default function SettingsPage() {
           lateAfterTime,
           weeklyOffDays,
           holidays,
+          notifyEntry,
+          notifyLeave,
         }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Could not save settings.");
       setSchool(data.school);
+      if (data.providers) setProviders(data.providers);
       setSuccess("Settings saved. The scanner will use the new time and off days from now on.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save settings.");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function sendTest() {
+    setError("");
+    setTestResult("");
+    setTesting(true);
+    try {
+      const res = await fetch("/api/settings/test-notification", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ guardianPhone: testPhone, whatsappPhone: testWhatsapp }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Could not send the test message.");
+      const n = data.notification;
+      const via = n.channel === "whatsapp" ? "WhatsApp" : "SMS";
+      setTestResult(
+        n.status === "sent"
+          ? `Test message sent via ${via}. Check the phone.`
+          : n.status === "skipped"
+            ? `Test message skipped via ${via}: ${n.detail}`
+            : `Test message failed via ${via}: ${n.detail}`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not send the test message.");
+    } finally {
+      setTesting(false);
     }
   }
 
@@ -223,6 +274,117 @@ export default function SettingsPage() {
               ))}
             </ul>
           )}
+        </section>
+
+        {/* Parent notifications */}
+        <section className="card p-5 sm:p-6">
+          <h2 className="flex items-center gap-2 font-display text-base font-bold text-ink">
+            <Bell size={19} className="text-primary" />
+            Parent Notifications
+          </h2>
+          <p className="mt-1 text-sm text-muted">
+            On a successful entry or leave scan, the parent gets a message with
+            the student name, roll and exact time. If the student has a parent
+            WhatsApp number, the message goes to WhatsApp; otherwise it goes
+            by normal SMS. Provider keys are set in environment variables
+            (see README) - they are never shown here.
+          </p>
+
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            {[
+              {
+                label: "Entry notifications",
+                desc: "Message parent when the student is marked Present",
+                value: notifyEntry,
+                set: setNotifyEntry,
+              },
+              {
+                label: "Leave notifications",
+                desc: "Message parent when the student leaves school",
+                value: notifyLeave,
+                set: setNotifyLeave,
+              },
+            ].map((t) => (
+              <button
+                key={t.label}
+                type="button"
+                onClick={() => { t.set(!t.value); setSuccess(""); }}
+                aria-pressed={t.value}
+                className={`flex items-center justify-between gap-3 rounded-xl px-4 py-3.5 text-left ring-1 transition active:scale-[0.99] ${
+                  t.value ? "bg-primary-faint ring-primary/40" : "bg-white ring-line"
+                }`}
+              >
+                <span>
+                  <span className="block text-sm font-bold text-ink">{t.label}</span>
+                  <span className="mt-0.5 block text-xs text-muted">{t.desc}</span>
+                </span>
+                <span className={`rounded-full px-2.5 py-1 text-[11px] font-extrabold ${t.value ? "bg-primary text-white" : "bg-slate-100 text-muted"}`}>
+                  {t.value ? "ON" : "OFF"}
+                </span>
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            <div className="flex items-center gap-3 rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-line">
+              <MessageCircle size={19} className="shrink-0 text-success" />
+              <div className="text-sm">
+                <p className="font-bold text-ink">WhatsApp provider</p>
+                <p className="text-xs text-muted">
+                  {providers?.whatsappConfigured
+                    ? providers.whatsappTemplateConfigured
+                      ? "Configured, with approved template"
+                      : "Configured (text messages; add a template for outside 24h)"
+                    : "Not configured - set WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID"}
+                </p>
+              </div>
+              {providers?.whatsappConfigured ? (
+                <CheckCircle2 size={18} className="ml-auto shrink-0 text-success" />
+              ) : (
+                <BellOff size={18} className="ml-auto shrink-0 text-muted" />
+              )}
+            </div>
+            <div className="flex items-center gap-3 rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-line">
+              <Phone size={19} className="shrink-0 text-primary" />
+              <div className="text-sm">
+                <p className="font-bold text-ink">SMS provider</p>
+                <p className="text-xs text-muted">
+                  {providers?.smsConfigured
+                    ? "Configured"
+                    : "Not configured - set SMS_API_KEY and SMS_SENDER_ID"}
+                </p>
+              </div>
+              {providers?.smsConfigured ? (
+                <CheckCircle2 size={18} className="ml-auto shrink-0 text-success" />
+              ) : (
+                <BellOff size={18} className="ml-auto shrink-0 text-muted" />
+              )}
+            </div>
+          </div>
+
+          <div className="mt-5 border-t border-line pt-5">
+            <p className="text-sm font-bold text-ink">Send a test message</p>
+            <p className="mt-1 text-xs leading-relaxed text-muted">
+              Uses the same channel logic: WhatsApp number filled = WhatsApp,
+              otherwise SMS. If providers are live this sends a real message
+              and can cost money.
+            </p>
+            <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
+              <input className="input" placeholder="Normal mobile 01XXXXXXXXX"
+                value={testPhone} onChange={(e) => setTestPhone(e.target.value)} inputMode="tel" />
+              <input className="input" placeholder="WhatsApp number (optional)"
+                value={testWhatsapp} onChange={(e) => setTestWhatsapp(e.target.value)} inputMode="tel" />
+              <button type="button" onClick={sendTest} disabled={testing || (!testPhone && !testWhatsapp)} className="btn-secondary">
+                {testing ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
+                Send Test
+              </button>
+            </div>
+            {testResult && (
+              <p className="mt-3 rounded-xl bg-primary-faint px-4 py-3 text-sm font-medium text-primary-dark animate-fade-in">
+                {testResult}
+              </p>
+            )}
+          </div>
         </section>
 
         <button type="submit" disabled={saving} className="btn-primary px-6 py-3">

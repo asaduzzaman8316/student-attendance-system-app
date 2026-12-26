@@ -13,6 +13,8 @@ export function serializeSchool(s: SchoolDoc): SchoolInfo {
       lateAfterTime: s.settings?.lateAfterTime ?? "08:15",
       weeklyOffDays: s.settings?.weeklyOffDays ?? [5, 6],
       holidays: s.settings?.holidays ?? [],
+      notifyEntry: s.settings?.notifyEntry ?? true,
+      notifyLeave: s.settings?.notifyLeave ?? true,
     },
   };
 }
@@ -28,6 +30,7 @@ export function serializeStudent(s: StudentDoc): StudentInfo {
     fatherName: s.fatherName,
     motherName: s.motherName ?? "",
     guardianPhone: s.guardianPhone,
+    whatsappPhone: s.whatsappPhone ?? "",
     gender: s.gender ?? "",
     dateOfBirth: s.dateOfBirth ?? "",
     bloodGroup: s.bloodGroup ?? "",

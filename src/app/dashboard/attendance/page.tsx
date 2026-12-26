@@ -12,6 +12,8 @@ import {
   Phone,
   RefreshCw,
   Search,
+  LogOut,
+  MessageCircle,
 } from "lucide-react";
 import { Avatar, StatusBadge, LoadingState, ErrorBanner, EmptyState } from "@/components/ui";
 import { formatClock, todayDhaka } from "@/lib/utils";
@@ -21,7 +23,7 @@ interface AttendanceData {
   date: string;
   isOffDay: boolean;
   rows: AttendanceRow[];
-  summary: { total: number; present: number; late: number; absent: number };
+  summary: { total: number; present: number; late: number; absent: number; left: number };
   classes: string[];
   groups: string[];
 }
@@ -77,6 +79,7 @@ export default function AttendancePage() {
         { label: "Total Students", value: data.summary.total, Icon: Users, classes: "bg-primary-faint text-primary", filter: "" as const },
         { label: "Present", value: data.summary.present, Icon: CheckCircle2, classes: "bg-green-50 text-success", filter: "present" as const },
         { label: "Late", value: data.summary.late, Icon: Clock3, classes: "bg-amber-50 text-warning", filter: "late" as const },
+        { label: "Left", value: data.summary.left ?? 0, Icon: LogOut, classes: "bg-blue-50 text-info", filter: "left" as const },
         { label: "Absent", value: data.summary.absent, Icon: XCircle, classes: "bg-red-50 text-danger", filter: "absent" as const },
       ]
     : [];
@@ -89,8 +92,8 @@ export default function AttendancePage() {
             Attendance Report
           </h1>
           <p className="mt-1 text-sm text-muted">
-            Present and late come from QR scans. Students with no scan are
-            shown as absent.
+            Entry and leave times come from QR scans. Students with no entry
+            scan are shown as absent.
           </p>
         </div>
         <button onClick={load} className="btn-secondary">
@@ -155,7 +158,7 @@ export default function AttendancePage() {
       </div>
 
       {/* Summary cards double as status filters */}
-      <div className="stagger mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      <div className="stagger mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
         {summaryCards.map(({ label, value, Icon, classes, filter }) => (
           <button
             key={label}
@@ -194,18 +197,19 @@ export default function AttendancePage() {
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left text-sm">
+            <table className="w-full min-w-[860px] text-left text-sm">
               <thead>
                 <tr className="border-b border-line bg-primary-faint/70 text-xs uppercase tracking-wide text-muted">
                   <th className="px-5 py-3.5 font-bold">Student</th>
                   <th className="px-4 py-3.5 font-bold">Class / Roll</th>
                   <th className="px-4 py-3.5 font-bold">Status</th>
-                  <th className="px-4 py-3.5 font-bold">Scan Time</th>
+                  <th className="px-4 py-3.5 font-bold">Entry Time</th>
+                  <th className="px-4 py-3.5 font-bold">Leave Time</th>
                   <th className="px-5 py-3.5 font-bold">Guardian</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {rows.map(({ student: s, status, scannedAt }) => (
+                {rows.map(({ student: s, status, scannedAt, checkOutAt }) => (
                   <tr key={s.id} className="transition hover:bg-primary-faint/50">
                     <td className="px-5 py-3.5">
                       <div className="flex items-center gap-3">
@@ -226,11 +230,19 @@ export default function AttendancePage() {
                     <td className="px-4 py-3.5 font-medium text-ink-soft">
                       {scannedAt ? formatClock(scannedAt) : "--"}
                     </td>
+                    <td className="px-4 py-3.5 font-medium text-ink-soft">
+                      {checkOutAt ? formatClock(checkOutAt) : "--"}
+                    </td>
                     <td className="px-5 py-3.5">
                       <a href={`tel:${s.guardianPhone}`} className="inline-flex items-center gap-1.5 font-medium text-ink-soft hover:text-primary">
                         <Phone size={13} className="text-primary" />
                         {s.guardianPhone}
                       </a>
+                      {s.whatsappPhone && (
+                        <p className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-success">
+                          <MessageCircle size={13} /> WhatsApp {s.whatsappPhone}
+                        </p>
+                      )}
                     </td>
                   </tr>
                 ))}

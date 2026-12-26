@@ -9,6 +9,10 @@ export interface SchoolSettings {
   weeklyOffDays: number[];
   /** Specific holiday dates, "YYYY-MM-DD" */
   holidays: string[];
+  /** Send parent message on entry scan (default on) */
+  notifyEntry: boolean;
+  /** Send parent message on leave scan (default on) */
+  notifyLeave: boolean;
 }
 
 export interface SchoolDoc {
@@ -35,6 +39,8 @@ export interface StudentDoc {
   fatherName: string;
   motherName: string;
   guardianPhone: string;
+  /** Optional parent WhatsApp number (+8801...). If set, parent messages go to WhatsApp instead of SMS. */
+  whatsappPhone: string;
   gender: string;
   dateOfBirth: string;
   bloodGroup: string;
@@ -53,7 +59,10 @@ export interface AttendanceDoc {
   /** "YYYY-MM-DD" in Asia/Dhaka */
   date: string;
   status: "present" | "late";
+  /** Entry scan time (kept name for backward compatibility) */
   scannedAt: Date;
+  /** Leave scan time, null until the student leaves */
+  checkOutAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -64,6 +73,8 @@ const settingsSchema = new Schema<SchoolSettings>(
     lateAfterTime: { type: String, default: "08:15" },
     weeklyOffDays: { type: [Number], default: [5, 6] }, // Friday + Saturday
     holidays: { type: [String], default: [] },
+    notifyEntry: { type: Boolean, default: true },
+    notifyLeave: { type: Boolean, default: true },
   },
   { _id: false }
 );
@@ -97,6 +108,7 @@ const studentSchema = new Schema<StudentDoc>(
     fatherName: { type: String, required: true, trim: true },
     motherName: { type: String, default: "", trim: true },
     guardianPhone: { type: String, required: true, trim: true },
+    whatsappPhone: { type: String, default: "", trim: true },
     gender: { type: String, default: "", trim: true },
     dateOfBirth: { type: String, default: "" },
     bloodGroup: { type: String, default: "", trim: true },
@@ -114,6 +126,7 @@ const attendanceSchema = new Schema<AttendanceDoc>(
     date: { type: String, required: true, index: true },
     status: { type: String, enum: ["present", "late"], required: true },
     scannedAt: { type: Date, required: true },
+    checkOutAt: { type: Date, default: null },
   },
   { timestamps: true }
 );
@@ -133,3 +146,39 @@ export const Student: Model<StudentDoc> =
 export const Attendance: Model<AttendanceDoc> =
   (mongoose.models.Attendance as Model<AttendanceDoc>) ||
   mongoose.model<AttendanceDoc>("Attendance", attendanceSchema);
+
+export interface NotificationLogDoc {
+  _id: mongoose.Types.ObjectId;
+  schoolId: mongoose.Types.ObjectId;
+  student: mongoose.Types.ObjectId | null;
+  studentId: string;
+  studentName: string;
+  type: "entry" | "leave" | "test";
+  channel: "whatsapp" | "sms";
+  to: string;
+  message: string;
+  status: "sent" | "failed" | "skipped";
+  detail: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const notificationLogSchema = new Schema<NotificationLogDoc>(
+  {
+    schoolId: { type: Schema.Types.ObjectId, ref: "School", required: true, index: true },
+    student: { type: Schema.Types.ObjectId, ref: "Student", default: null },
+    studentId: { type: String, default: "", index: true },
+    studentName: { type: String, default: "" },
+    type: { type: String, enum: ["entry", "leave", "test"], required: true },
+    channel: { type: String, enum: ["whatsapp", "sms"], required: true },
+    to: { type: String, required: true },
+    message: { type: String, required: true },
+    status: { type: String, enum: ["sent", "failed", "skipped"], required: true, index: true },
+    detail: { type: String, default: "" },
+  },
+  { timestamps: true }
+);
+
+export const NotificationLog: Model<NotificationLogDoc> =
+  (mongoose.models.NotificationLog as Model<NotificationLogDoc>) ||
+  mongoose.model<NotificationLogDoc>("NotificationLog", notificationLogSchema);

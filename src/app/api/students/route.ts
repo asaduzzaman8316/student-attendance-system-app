@@ -27,6 +27,7 @@ export async function GET(req: NextRequest) {
       { fatherName: rx },
       { studentId: rx },
       { guardianPhone: rx },
+      { whatsappPhone: rx },
     ];
   }
 

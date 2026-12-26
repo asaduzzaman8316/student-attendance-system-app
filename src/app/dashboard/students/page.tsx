@@ -10,6 +10,7 @@ import {
   Pencil,
   Trash2,
   Phone,
+  MessageCircle,
   Filter,
   Loader2,
   TriangleAlert,
@@ -196,6 +197,12 @@ export default function StudentsPage() {
                         <Phone size={13} className="text-primary" />
                         {s.guardianPhone}
                       </a>
+                      {s.whatsappPhone && (
+                        <p className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-success">
+                          <MessageCircle size={13} />
+                          WhatsApp {s.whatsappPhone}
+                        </p>
+                      )}
                     </td>
                     <td className="px-5 py-3.5">
                       <div className="flex items-center justify-end gap-2">

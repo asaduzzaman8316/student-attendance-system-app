@@ -130,3 +130,32 @@ export function isValidDateStr(d: string): boolean {
 
 /** Max accepted picture data-URL length (~1.1 MB of base64). */
 export const MAX_PICTURE_LENGTH = 1_500_000;
+
+/**
+ * Normalize a Bangladesh mobile number to +8801XXXXXXXXX.
+ * Accepts 01XXXXXXXXX, 8801XXXXXXXXX, +8801XXXXXXXXX (spaces/dashes ignored).
+ * Returns "" for empty input, null for an invalid number.
+ */
+export function normalizeBdPhone(raw: string): string | null {
+  const digits = String(raw ?? "").replace(/[\s\-()]/g, "");
+  if (!digits) return "";
+  const m = digits.match(/^(?:\+?880|0)(1[3-9]\d{8})$/);
+  return m ? `+880${m[1]}` : null;
+}
+
+/** +8801712345678 -> +88017*****678 (for notification log display) */
+export function maskPhone(phone: string): string {
+  if (!phone || phone.length < 8) return phone;
+  return `${phone.slice(0, 6)}*****${phone.slice(-3)}`;
+}
+
+/** "08:05:32 AM, 27 Dec 2026" in Asia/Dhaka, with seconds. */
+export function formatMessageTime(date: Date): string {
+  const time = new Intl.DateTimeFormat("en-US", {
+    timeZone: TIME_ZONE, hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true,
+  }).format(date);
+  const day = new Intl.DateTimeFormat("en-GB", {
+    timeZone: TIME_ZONE, day: "2-digit", month: "short", year: "numeric",
+  }).format(date);
+  return `${time}, ${day}`;
+}

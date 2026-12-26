@@ -13,6 +13,7 @@ import {
   CalendarOff,
   ArrowRight,
   TrendingUp,
+  LogOut,
 } from "lucide-react";
 import { Avatar, StatusBadge, LoadingState, ErrorBanner, EmptyState } from "@/components/ui";
 import { formatClock, formatTime12h } from "@/lib/utils";
@@ -28,16 +29,17 @@ interface DashboardData {
     present: number;
     late: number;
     absent: number;
+    left: number;
     attendanceRate: number;
   };
-  classSummary: { className: string; total: number; present: number; late: number }[];
+  classSummary: { className: string; total: number; present: number; late: number; left: number }[];
   recentScans: {
     studentId: string;
     name: string;
     className: string;
     roll: string;
     picture: string;
-    status: "present" | "late";
+    status: "present" | "late" | "left";
     scannedAt: string;
   }[];
 }
@@ -67,6 +69,7 @@ export default function DashboardPage() {
     { label: "Total Classes", value: stats.totalClasses, Icon: BookOpen, classes: "bg-blue-50 text-info" },
     { label: "Present Today", value: stats.present, Icon: CheckCircle2, classes: "bg-green-50 text-success" },
     { label: "Late Today", value: stats.late, Icon: Clock3, classes: "bg-amber-50 text-warning" },
+    { label: "Left Today", value: stats.left ?? 0, Icon: LogOut, classes: "bg-blue-50 text-info" },
     { label: "Absent Today", value: stats.absent, Icon: XCircle, classes: "bg-red-50 text-danger" },
     { label: "Attendance Rate", value: `${stats.attendanceRate}%`, Icon: TrendingUp, classes: "bg-teal-50 text-primary-dark" },
   ];
@@ -104,7 +107,7 @@ export default function DashboardPage() {
       )}
 
       {/* Stat cards */}
-      <div className="stagger mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-6">
+      <div className="stagger mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-7">
         {cards.map(({ label, value, Icon, classes }) => (
           <div key={label} className="card p-4 transition hover:-translate-y-0.5 hover:shadow-pop">
             <div className={`mb-3 flex h-10 w-10 items-center justify-center rounded-xl ${classes}`}>
@@ -121,7 +124,7 @@ export default function DashboardPage() {
         <div className="flex items-center justify-between text-sm">
           <p className="font-display font-bold text-ink">Today&apos;s Attendance</p>
           <p className="font-semibold text-muted">
-            {stats.present + stats.late} of {stats.totalStudents} students
+            {stats.present + stats.late + (stats.left ?? 0)} of {stats.totalStudents} students
           </p>
         </div>
         <div className="mt-3 flex h-3.5 overflow-hidden rounded-full bg-slate-100">
@@ -163,7 +166,7 @@ export default function DashboardPage() {
           ) : (
             <ul className="divide-y divide-line">
               {data.classSummary.map((c) => {
-                const absent = c.total - c.present - c.late;
+                const absent = c.total - c.present - c.late - (c.left ?? 0);
                 return (
                   <li key={c.className} className="flex items-center justify-between px-5 py-3.5 transition hover:bg-primary-faint/60">
                     <div>
@@ -173,6 +176,9 @@ export default function DashboardPage() {
                     <div className="flex gap-2 text-xs font-bold">
                       <span className="rounded-full bg-green-50 px-2.5 py-1 text-success">{c.present} present</span>
                       <span className="rounded-full bg-amber-50 px-2.5 py-1 text-warning">{c.late} late</span>
+                      {(c.left ?? 0) > 0 && (
+                        <span className="rounded-full bg-blue-50 px-2.5 py-1 text-info">{c.left} left</span>
+                      )}
                       <span className="rounded-full bg-red-50 px-2.5 py-1 text-danger">{absent} absent</span>
                     </div>
                   </li>

@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, Clock3, XCircle, Inbox, Loader2 } from "lucide-react";
+import { CheckCircle2, Clock3, XCircle, Inbox, Loader2, LogOut } from "lucide-react";
 import type { AttendanceStatus } from "@/lib/types";
 
 export function Avatar({
@@ -53,6 +53,11 @@ export function StatusBadge({ status }: { status: AttendanceStatus }) {
       label: "Late",
       classes: "bg-amber-50 text-warning ring-amber-200",
       Icon: Clock3,
+    },
+    left: {
+      label: "Left",
+      classes: "bg-blue-50 text-info ring-blue-200",
+      Icon: LogOut,
     },
     absent: {
       label: "Absent",

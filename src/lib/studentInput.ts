@@ -1,4 +1,4 @@
-import { MAX_PICTURE_LENGTH } from "./utils";
+import { MAX_PICTURE_LENGTH, normalizeBdPhone } from "./utils";
 
 export interface StudentInput {
   name: string;
@@ -8,6 +8,7 @@ export interface StudentInput {
   fatherName: string;
   motherName: string;
   guardianPhone: string;
+  whatsappPhone: string;
   gender: string;
   dateOfBirth: string;
   bloodGroup: string;
@@ -27,6 +28,7 @@ export function parseStudentInput(
     fatherName: str("fatherName"),
     motherName: str("motherName"),
     guardianPhone: str("guardianPhone"),
+    whatsappPhone: str("whatsappPhone"),
     gender: str("gender"),
     dateOfBirth: str("dateOfBirth"),
     bloodGroup: str("bloodGroup"),
@@ -39,6 +41,16 @@ export function parseStudentInput(
       error: "Student name, class, roll, father name and guardian phone are required.",
     };
   }
+  const guardian = normalizeBdPhone(data.guardianPhone);
+  if (!guardian) {
+    return { error: "Parents / guardian mobile number must be a valid Bangladesh number (01XXXXXXXXX)." };
+  }
+  data.guardianPhone = guardian;
+  const whatsapp = normalizeBdPhone(data.whatsappPhone);
+  if (whatsapp === null) {
+    return { error: "Parent WhatsApp number must be a valid Bangladesh number (01XXXXXXXXX), or leave it empty." };
+  }
+  data.whatsappPhone = whatsapp;
   if (data.picture && !data.picture.startsWith("data:image/")) {
     return { error: "Picture must be an image file." };
   }
